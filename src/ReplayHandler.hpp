@@ -3,6 +3,7 @@
 #include "LogTaskManager.hpp"
 
 #include <base/Time.hpp>
+#include <chrono>
 #include <future>
 #include <memory>
 #include <thread>
@@ -85,6 +86,36 @@ public:
      * @param maxIdx: Maximum index.
      */
     void setMaxSpan(uint64_t maxIdx);
+
+    /**
+     * @brief Restricts the replay to the samples [minIdx, maxIdx] and moves the current index to minIdx.
+     * Can only be used when the handler is paused/stopped.
+     *
+     * @param minIdx: First sample to replay.
+     * @param maxIdx: Last sample to replay. Values beyond the maximum index are clamped.
+     * @return False if the interval is empty.
+     */
+    bool setSpan(uint64_t minIdx, uint64_t maxIdx);
+
+    /**
+     * @brief Returns the log time of a sample. The time that orders the replay: when the sample was written to the log.
+     * Can only be used when the handler is paused/stopped.
+     *
+     * @param index: Index of the sample, clamped to [0, maxIndex].
+     */
+    base::Time getTimeAtIndex(uint64_t index);
+
+    /**
+     * @brief Returns the index of the first sample written at or after the given log time, or the maximum index if
+     * there is none. Can only be used when the handler is paused/stopped.
+     */
+    uint64_t indexAtTime(const base::Time& time);
+
+    /**
+     * @brief Returns the index of the last sample written at or before the given log time, or 0 if there is none.
+     * Can only be used when the handler is paused/stopped.
+     */
+    uint64_t lastIndexAtOrBefore(const base::Time& time);
 
     /**
      * @brief Activates/Deactivates replay for given port of task.
@@ -353,10 +384,16 @@ private:
     base::Time timeBeforeSleep;
 
     /**
-     * @brief Time to sleep before replaying next sample.
+     * @brief Time between the current and the next sample at the target speed, in microseconds.
      *
      */
     int64_t timeToSleep;
+
+    /**
+     * @brief Point in time at which the next sample has to be replayed.
+     *
+     */
+    std::chrono::steady_clock::time_point nextSampleDue;
 
     /**
      * @brief Indicates whether the current sample could be replayed.
